@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getLangFromUrl } from '../i18n/utils';
+import { galleryPath, getLangFromUrl } from '../i18n/utils';
 import { ui } from '../i18n/ui';
 
 const lang = getLangFromUrl(Astro.url);
@@ -21,7 +21,7 @@ const t = ui[lang];
         {t['error.suggestion']}
       </p>
       <a
-        href={lang === 'zh' ? '/sprites-gallery/zh/' : '/sprites-gallery/en/'}
+        href={galleryPath(lang)}
         class="inline-flex items-center justify-center bg-paper dark:bg-paper-dark border border-paper-border dark:border-paper-border-dark rounded-lg cursor-pointer px-5 py-3 text-text dark:text-text-dark no-underline transition-colors hover:bg-paper-border dark:hover:bg-paper-border-dark"
       >
         <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">

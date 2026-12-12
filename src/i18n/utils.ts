@@ -1,15 +1,7 @@
 import { ui, defaultLang, type Lang } from './ui';
 
-export function useTranslatedPath(lang: Lang) {
-  return (path: string, targetLang?: Lang) => {
-    const base = '/sprites-gallery';
-    const destLang = targetLang || lang;
-    if (!path.startsWith('/')) path = '/' + path;
-    if (destLang === defaultLang) {
-      return `${base}${path}`;
-    }
-    return `${base}/${destLang}${path}`;
-  };
+export function galleryPath(lang: Lang) {
+  return `/sprites-gallery/${lang}/`;
 }
 
 export function getLangFromUrl(url: URL): Lang {
@@ -19,13 +11,4 @@ export function getLangFromUrl(url: URL): Lang {
     return firstSegment as Lang;
   }
   return defaultLang;
-}
-
-export function getRouteFromUrl(url: URL): string | undefined {
-  const pathname = url.pathname.replace('/sprites-gallery', '');
-  const parts = pathname.split('/').filter(Boolean);
-  if (parts.length > 0 && parts[0] in ui) {
-    parts.shift();
-  }
-  return parts.join('/') || undefined;
 }
