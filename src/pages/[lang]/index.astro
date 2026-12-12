@@ -2,6 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { SPRITE_SOURCES } from '../../data/sprite-sources';
 import { ui, type Lang } from '../../i18n/ui';
+import { galleryPath } from '../../i18n/utils';
 
 export function getStaticPaths() {
   return [{ params: { lang: 'en' } }, { params: { lang: 'zh' } }];
@@ -9,6 +10,7 @@ export function getStaticPaths() {
 
 const { lang } = Astro.params as { lang: Lang };
 const t = ui[lang];
+const otherLang = lang === 'zh' ? 'en' : 'zh';
 
 const generations = Array.from(
   new Set(SPRITE_SOURCES.map((s) => s.generation).filter(Boolean))
@@ -31,9 +33,9 @@ const generations = Array.from(
       <div class="flex items-center gap-2 flex-shrink-0">
         <a
           class="text-link dark:text-link-dark font-medium"
-          href={lang === 'zh' ? '/sprites-gallery/en/' : '/sprites-gallery/zh/'}
-          lang={lang === 'zh' ? 'en' : 'zh'}
-          hreflang={lang === 'zh' ? 'en' : 'zh'}
+          href={galleryPath(otherLang)}
+          lang={otherLang}
+          hreflang={otherLang}
         >{lang === 'zh' ? 'English' : '中文'}</a>
         <a
           id="github-btn"
