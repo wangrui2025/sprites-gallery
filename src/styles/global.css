@@ -242,3 +242,14 @@ button:active {
 .type-badge.type-dark { background: #705848; color: white; }
 .type-badge.type-steel { background: #b8b8d0; color: black; }
 .type-badge.type-fairy { background: #ee99ac; color: black; }
+
+.gallery-skip {
+  position: fixed;
+  inset: 1rem auto auto 1rem;
+  z-index: 60;
+  background: Canvas;
+  color: CanvasText;
+  padding: .5em 1em;
+  outline: 2px solid currentColor;
+}
+.gallery-skip:not(:focus) { transform: translateY(-200%); }

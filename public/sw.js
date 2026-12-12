@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE_NAME = `sprites-gallery-${CACHE_VERSION}`;
 const STATIC_ASSETS = [
   '/sprites-gallery/',
@@ -16,26 +16,32 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))
-    )
+      Promise.all(keys.filter((key) => key.startsWith('sprites-gallery-') && key !== CACHE_NAME).map((key) => caches.delete(key)))
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  // Don't cache external API responses (PokeAPI, etc.)
-  if (url.origin !== self.location.origin) return;
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin ||
+      !url.pathname.startsWith('/sprites-gallery/')) return;
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(event.request);
+    // Revalidate documents so a deployment can update the referenced assets.
+    if (cached && event.request.mode !== 'navigate') return cached;
+    let response;
+    try {
+      response = await fetch(event.request);
+    } catch (error) {
       if (cached) return cached;
-      return fetch(event.request).then((response) => {
-        if (!response || response.status !== 200 || response.type !== 'basic') return response;
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        return response;
-      });
-    })
-  );
+      throw error;
+    }
+    if (response.status === 200 && response.type === 'basic') {
+      try { await cache.put(event.request, response.clone()); }
+      catch { /* Storage limits should not hide a successful response. */ }
+    }
+    return response;
+  })());
 });

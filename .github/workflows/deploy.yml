@@ -14,13 +14,16 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Install dependencies
         run: npm ci
 
       - name: Build site
         run: npm run build
+
+      - name: Verify the reader and gallery before upload
+        run: npm run check:reader
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4

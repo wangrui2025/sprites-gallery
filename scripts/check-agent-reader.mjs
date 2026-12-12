@@ -12,4 +12,10 @@ assert.ok(llms.includes(j.home+'agent/') && llms.includes(j.home+'agent/site.jso
 for(const section of j.sections){assert.ok(section.title&&section.description&&section.url.startsWith(j.home));assert.ok(Array.isArray(section.items));for(const item of section.items){assert.ok(item.title&&item.description&&/^https:\/\//.test(item.url));}}
 assert.ok(j.sections[0].items.length>2);
 assert.ok(!/PRIVATE KEY|github_pat_|ghp_[A-Za-z0-9]{25,}/.test(JSON.stringify(j)));
+for (const locale of ['zh','en']) {
+  const gallery = fs.readFileSync(root+locale+'/index.html','utf8');
+  assert.match(gallery, /href="#poke-id"/);
+  assert.match(gallery, /id="poke-id"/);
+  assert.match(gallery, /id="source-count"[^>]*role="status"/);
+}
 console.log('Reader HTML, JSON, llms.txt, source and boundaries PASS');
