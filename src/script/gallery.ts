@@ -166,16 +166,21 @@ export function applyGenFilter(): void {
   if (!genFilter || !grid) return;
 
   const gen = genFilter.value;
+  let count = 0;
   const cards = grid.querySelectorAll('[data-source-id]');
   cards.forEach((card) => {
     if (card.getAttribute('data-source-id') === 'favicon-preview') return;
     const cardGen = card.getAttribute('data-generation') || '';
     if (!gen || cardGen === gen) {
+      count++;
       (card as HTMLElement).hidden = false;
     } else {
       (card as HTMLElement).hidden = true;
     }
   });
+  const status = document.getElementById('source-count');
+  if (status) status.textContent = document.documentElement.lang.startsWith('zh')
+    ? `显示 ${count} 个素材来源` : `${count} sprite source${count === 1 ? '' : 's'} shown`;
   updateImages();
 }
 
@@ -282,11 +287,8 @@ export function initGallery(): void {
 
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        return;
-      }
-    }
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    if (e.target instanceof HTMLElement && (e.target.matches('input, textarea, select') || e.target.isContentEditable)) return;
 
     const idInputEl = document.getElementById('poke-id') as HTMLInputElement;
     switch (e.key) {
@@ -358,7 +360,7 @@ export function initGallery(): void {
   const initialId = window.__INITIAL_POKEMON_ID__ || 1;
   currentId = initialId;
   if (idInput) idInput.value = String(initialId);
-  updateImages();
+  applyGenFilter();
   updatePokemonInfo(currentId).then(() => {
     // Update favicon href using local trimmed favicons
     const info = pokeCache.get(currentId);

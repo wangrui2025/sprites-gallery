@@ -17,6 +17,7 @@ const generations = Array.from(
 
 <BaseLayout title={t['site.title']} description={t['site.subtitle']}>
   <div class="max-w-7xl mx-auto px-5 py-6">
+    <a class="gallery-skip" href="#poke-id">{lang === 'zh' ? '跳到筛选工具' : 'Skip to filters'}</a>
     {/* Header */}
     <header class="flex items-center justify-between gap-4 mb-2">
       <div class="flex flex-col gap-0.5">
@@ -28,6 +29,12 @@ const generations = Array.from(
         </p>
       </div>
       <div class="flex items-center gap-2 flex-shrink-0">
+        <a
+          class="text-link dark:text-link-dark font-medium"
+          href={lang === 'zh' ? '/sprites-gallery/en/' : '/sprites-gallery/zh/'}
+          lang={lang === 'zh' ? 'en' : 'zh'}
+          hreflang={lang === 'zh' ? 'en' : 'zh'}
+        >{lang === 'zh' ? 'English' : '中文'}</a>
         <a
           id="github-btn"
           class="inline-flex items-center justify-center bg-paper dark:bg-paper-dark border border-paper-border dark:border-paper-border-dark rounded-lg cursor-pointer p-2.5 text-text dark:text-text-dark no-underline transition-colors hover:bg-paper-border dark:hover:bg-paper-border-dark"
@@ -96,6 +103,7 @@ const generations = Array.from(
       </div>
     </div>
 
+    <p id="source-count" class="mb-3 text-sm" role="status" aria-live="polite"></p>
     {/* Grid */}
     <div id="sprite-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-5 mb-8">
       {

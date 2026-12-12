@@ -6,7 +6,7 @@ Profile: full. Canonical serving URL: https://wangrui2025.github.io/sprites-gall
 |---|---|
 | W01 Reader | `src/lib/agent-reader.ts`, `src/pages/agent/index.astro`, `src/pages/agent/site.json.ts`, `public/llms.txt`; verify built output via `npm run check:reader`. |
 | W02 Design | [Design](../design/README.md), `src/styles/global.css`, `src/layouts/BaseLayout.astro`. |
-| W03 Responsive | Desktop 1440×900 and mobile 440×956 DPR3/touch; actual links and controls; report checks not run. |
+| W03 Responsive | Record the desktop viewport first. For simulated checks use Chromium at 1280×800 CSS pixels, DPR 2. Skip to the ID field in both languages. Check the displayed source count against visible cards before and after filtering, excluding the favicon preview. |
 | W04 Expression | [Wish](../wish/LATEST.md) and actual content/source definitions; distinguish known facts, suggestions and missing evidence. |
 | W05 Engineering | `package.json`, lockfile, Astro source; clean install and static build. |
 | W06 CI | DEPLOY_ONLY; [Dev direction](LATEST.md) and actual hosting workflow/config. Do not infer production from local build. |
