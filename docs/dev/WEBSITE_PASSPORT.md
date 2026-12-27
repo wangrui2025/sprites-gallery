@@ -17,3 +17,9 @@ Profile: full. Canonical serving URL: https://wangrui2025.github.io/sprites-gall
 Freshness: the reader is a source-derived catalog, not a real-time status claim. Any future checked/updated claim needs its real source instant and visible PT/SGT display with supported precision. This map is an implementation contract, not a blanket compliance certification.
 
 Feature goals and current/better design: [Feature Design](../design/features/README.md). This is part of Design, not a separate governance owner.
+
+## Owner-facing visual review
+
+When asking the owner to judge appearance, show the images directly or provide one HTML file with all review images embedded. For a comparison, put before and after side by side under the same content, viewport, theme and interaction state. Label both views, the device or simulated viewport, and the theme, and identify the baseline and candidate.
+
+Open the delivered entry point and confirm that the images are visible to the intended recipient within the existing access permissions. Use Markdown links as an evidence index. A link-only index does not complete visual review. Record functional checks and release acceptance separately.
