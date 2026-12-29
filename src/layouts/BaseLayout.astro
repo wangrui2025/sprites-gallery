@@ -7,11 +7,13 @@ import manifest from '../data/favicon-manifest.json';
 interface Props {
   title: string;
   description?: string;
+  showLanguagePicker?: boolean;
 }
 
 const {
   title = 'Sprites Gallery',
   description = 'Pokemon sprite source comparison gallery',
+  showLanguagePicker = true,
 } = Astro.props;
 
 const currentLang = getLangFromUrl(Astro.url);
@@ -118,6 +120,6 @@ const faviconUrls = manifest.iconSets
 
   <body class="m-0 min-h-screen leading-relaxed">
     <slot />
-    <LanguagePicker />
+    {showLanguagePicker && <LanguagePicker class="max-w-7xl mx-auto px-5 pb-6 justify-end" />}
   </body>
 </html>

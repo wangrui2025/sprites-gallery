@@ -1,21 +1,31 @@
 ---
-import { getLangFromUrl, useTranslatedPath, getRouteFromUrl } from '../i18n/utils';
+import { getLangFromUrl } from '../i18n/utils';
 
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
 const lang = getLangFromUrl(Astro.url);
-const translatePath = useTranslatedPath(lang);
-const currentRoute = getRouteFromUrl(Astro.url) || '/';
+const base = new URL(import.meta.env.BASE_URL.replace(/\/?$/, '/'), Astro.url);
+const englishPath = new URL('en/', base).pathname;
+const chinesePath = new URL('zh/', base).pathname;
+const currentPath = Astro.url.pathname.replace(/\/?$/, '/');
 ---
 
-<div class="fixed bottom-4 right-4 flex items-center gap-1 text-sm z-50">
+<nav class:list={['flex gap-1.5 text-sm', className]} aria-label={lang === 'zh' ? '语言' : 'Language'}>
   <a
-    href={translatePath(currentRoute, 'en')}
-    class={`px-2 py-1 rounded transition-colors ${lang === 'en' ? 'font-semibold text-link dark:text-link-dark' : 'text-text-secondary dark:text-text-secondary-dark hover:bg-paper-border dark:hover:bg-paper-border-dark'}`}
+    href={englishPath}
+    class="language-link gallery-control"
+    aria-current={currentPath === englishPath ? 'page' : undefined}
     aria-label="English"
+    lang="en"
   >EN</a>
-  <span class="text-text-secondary dark:text-text-secondary-dark select-none">/</span>
   <a
-    href={translatePath(currentRoute, 'zh')}
-    class={`px-2 py-1 rounded transition-colors ${lang === 'zh' ? 'font-semibold text-link dark:text-link-dark' : 'text-text-secondary dark:text-text-secondary-dark hover:bg-paper-border dark:hover:bg-paper-border-dark'}`}
+    href={chinesePath}
+    class="language-link gallery-control"
+    aria-current={currentPath === chinesePath ? 'page' : undefined}
     aria-label="中文"
+    lang="zh"
   >中文</a>
-</div>
+</nav>

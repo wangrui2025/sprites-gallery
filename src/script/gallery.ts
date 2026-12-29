@@ -1,4 +1,5 @@
 import { SPRITE_SOURCES, isValidForSource } from '../data/sprite-sources';
+import { ui } from '../i18n/ui';
 
 declare global {
   interface Window {
@@ -11,17 +12,27 @@ interface PokemonInfo {
   types: string[];
 }
 
+interface FaviconChoice {
+  sourceId: string;
+  pokemonId: number;
+}
+
 let currentId = 1;
-let selectedSourceId: string | null = null;
+let faviconChoice: FaviconChoice | null = null;
+let faviconRequest = 0;
+let toastTimer: number | undefined;
 const pokeCache = new Map<number, PokemonInfo>();
 const sourceMap = new Map(SPRITE_SOURCES.map((s) => [s.id, s]));
+const t = document.documentElement.lang === 'zh' ? ui.zh : ui.en;
+const faviconCacheKey = 'preferred-favicon-url';
 
 export function showToast(message: string) {
   const toast = document.getElementById('toast') as HTMLDivElement | null;
   if (!toast) return;
   toast.textContent = message;
   toast.classList.add('show');
-  setTimeout(() => toast.classList.remove('show'), 2000);
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast.classList.remove('show'), 2000);
 }
 
 export function getValidId(): number {
@@ -32,14 +43,9 @@ export function getValidId(): number {
 }
 
 export function getActiveSourceId(): string | null {
-  const grid = document.getElementById('sprite-grid') as HTMLDivElement;
-  if (!grid) return null;
-  const visibleCards = Array.from(grid.querySelectorAll('.sprite-card:not([hidden])'));
-  if (selectedSourceId) {
-    const match = visibleCards.find((card) => card.getAttribute('data-source-id') === selectedSourceId);
-    if (match) return match.getAttribute('data-source-id');
-  }
-  return visibleCards[0]?.getAttribute('data-source-id') || null;
+  const buttons = document.querySelectorAll<HTMLButtonElement>('.source-card:not([hidden]) [data-action="favicon"]:enabled');
+  const active = Array.from(buttons).find((button) => button.getAttribute('aria-pressed') === 'true') ?? buttons[0];
+  return active?.closest<HTMLElement>('.source-card')?.dataset.sourceId ?? null;
 }
 
 export async function fetchPokemonInfo(id: number): Promise<PokemonInfo | null> {
@@ -85,7 +91,7 @@ export async function updatePokemonInfo(id: number): Promise<void> {
   if (pokeTypes) pokeTypes.innerHTML = '';
 
   const info = await fetchPokemonInfo(id);
-  if (info) {
+  if (info && id === currentId) {
     const { names, types } = info;
     const typeText = types.map((t: string) => `<span class="type-badge type-${t}">${t}</span>`).join('');
     pokeName.innerHTML = `#${id} <span class="name-en">${names.en}</span>` +
@@ -93,19 +99,34 @@ export async function updatePokemonInfo(id: number): Promise<void> {
       (names.zh ? ` <span class="name-zh">${names.zh}</span>` : '');
     if (pokeTypes) pokeTypes.innerHTML = typeText;
   }
+}
 
-  // Sync favicon preview when info is available
-  if (info) {
-    const name = info.names.en.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const faviconUrl = `/sprites-gallery/favicons/msikma_pokesprite/pokemon-gen8/regular/${name}.png`;
-    const previewImg = document.getElementById('favicon-preview-img') as HTMLImageElement | null;
-    if (previewImg) previewImg.src = faviconUrl;
-    const hasFaviconPref = localStorage.getItem('preferred-sprite-source');
-    if (hasFaviconPref) {
-      const link = document.querySelector("link[rel*='icon']") as HTMLLinkElement | null;
-      if (link) link.href = faviconUrl;
-    }
+function setSpriteAvailability(img: HTMLImageElement, available: boolean) {
+  img.parentElement?.classList.toggle('show-placeholder', !available);
+  img.closest('.source-card')?.querySelectorAll<HTMLButtonElement>('.action-btn').forEach((button) => {
+    button.disabled = !available;
+  });
+}
+
+function updateFaviconSelection() {
+  document.querySelectorAll<HTMLButtonElement>('[data-action="favicon"]').forEach((button) => {
+    const sourceId = button.closest<HTMLElement>('.source-card')?.dataset.sourceId;
+    const selected = faviconChoice?.pokemonId === currentId && faviconChoice.sourceId === sourceId;
+    button.setAttribute('aria-pressed', String(selected));
+  });
+}
+
+function updateUrlTemplate() {
+  const urlTemplate = document.getElementById('url-template');
+  const copyTemplate = document.querySelector<HTMLButtonElement>('#copy-template');
+  const sourceId = getActiveSourceId();
+  const source = sourceId ? sourceMap.get(sourceId) : undefined;
+  if (urlTemplate) {
+    urlTemplate.textContent = source
+      ? source.url(1).replace(/\/(\d+)\.(png|svg)$/, '/{id}.$2')
+      : t['section.noTemplate'];
   }
+  if (copyTemplate) copyTemplate.disabled = !source;
 }
 
 export function updateImages(): void {
@@ -117,36 +138,28 @@ export function updateImages(): void {
   const grid = document.getElementById('sprite-grid') as HTMLDivElement;
   if (!grid) return;
 
-  const images = grid.querySelectorAll('.sprite-img');
-  images.forEach((img) => {
-    const el = img as HTMLImageElement;
-    const sourceId = el.dataset.source;
+  grid.querySelectorAll<HTMLImageElement>('.sprite-img').forEach((img) => {
+    const sourceId = img.dataset.source;
     if (!sourceId) return;
     const source = sourceMap.get(sourceId);
     if (!source) return;
 
     if (!isValidForSource(id, source)) {
-      el.src = '';
-      el.classList.add('error');
-      el.parentElement?.classList.add('show-placeholder');
+      img.removeAttribute('src');
+      setSpriteAvailability(img, false);
     } else {
-      el.classList.remove('error');
-      el.parentElement?.classList.remove('show-placeholder');
       const newUrl = source.url(id);
-      if (el.src !== newUrl) {
-        el.src = newUrl;
+      if (img.src !== newUrl) {
+        setSpriteAvailability(img, true);
+        img.src = newUrl;
+      } else if (img.complete && img.naturalWidth === 0) {
+        setSpriteAvailability(img, false);
       }
     }
   });
 
-  const urlTemplate = document.getElementById('url-template') as HTMLElement;
-  if (urlTemplate) {
-    const sid = getActiveSourceId();
-    const source = sid ? SPRITE_SOURCES.find((s) => s.id === sid) : undefined;
-    if (source) {
-      urlTemplate.textContent = source.url(1).replace(/\/(\d+)\.(png|svg)$/, '/{id}.$2');
-    }
-  }
+  updateFaviconSelection();
+  updateUrlTemplate();
 }
 
 export function applyGenFilter(): void {
@@ -155,17 +168,11 @@ export function applyGenFilter(): void {
   if (!genFilter || !grid) return;
 
   const gen = genFilter.value;
-  const cards = grid.querySelectorAll('[data-source-id]');
-  cards.forEach((card) => {
-    if (card.getAttribute('data-source-id') === 'favicon-preview') return;
-    const cardGen = card.getAttribute('data-generation') || '';
-    if (!gen || cardGen === gen) {
-      (card as HTMLElement).hidden = false;
-    } else {
-      (card as HTMLElement).hidden = true;
-    }
+  genFilter.toggleAttribute('data-filtered', !!gen);
+  grid.querySelectorAll<HTMLElement>('.source-card').forEach((card) => {
+    card.hidden = !!gen && card.dataset.generation !== gen;
   });
-  updateImages();
+  updateUrlTemplate();
 }
 
 export function randomize(): void {
@@ -175,50 +182,96 @@ export function randomize(): void {
   updateImages();
 }
 
-export async function setAsFavicon(sourceId: string, pokemonId: number): Promise<void> {
-  const info = await fetchPokemonInfo(pokemonId);
-  if (!info) {
-    showToast(`Failed to load #${pokemonId}`);
+function displayFavicon(url: string, description: string) {
+  const link = document.querySelector<HTMLLinkElement>('#pokemon-favicon');
+  const preview = document.querySelector<HTMLImageElement>('#favicon-preview-img');
+  const caption = document.getElementById('favicon-source');
+  if (link) {
+    // A source favicon may be SVG or PNG.
+    link.removeAttribute('type');
+    link.href = url;
+  }
+  if (preview) preview.src = url;
+  if (caption) caption.textContent = description;
+}
+
+export async function setAsFavicon(sourceId: string, pokemonId: number, restore = false): Promise<void> {
+  const source = sourceMap.get(sourceId);
+  if (!source || !isValidForSource(pokemonId, source)) return;
+  const request = ++faviconRequest;
+  if (faviconChoice?.pokemonId === pokemonId && faviconChoice.sourceId === sourceId) return;
+
+  const cachedUrl = restore ? await readCachedFavicon({ sourceId, pokemonId }) : null;
+  let url: string;
+  try {
+    url = cachedUrl ?? await urlToDataUri(source.url(pokemonId));
+    if (!cachedUrl) await decodeImage(url);
+  } catch {
+    if (request === faviconRequest) showToast(t['toast.faviconFailed']);
     return;
   }
+  if (request !== faviconRequest) return;
 
-  let faviconUrl: string;
-  if (sourceId === 'favicon-preview') {
-    faviconUrl = `/sprites-gallery/favicons/msikma_pokesprite/pokemon-gen8/regular/${info.names.en.toLowerCase().replace(/[^a-z0-9]/g, '')}.png`;
-  } else {
-    // Build the source URL and fetch as data URI to avoid CORS
-    const source = sourceMap.get(sourceId);
-    if (!source) {
-      showToast(`Unknown source: ${sourceId}`);
-      return;
+  faviconChoice = { sourceId, pokemonId };
+  const description = `#${pokemonId} · ${source.name}`;
+  displayFavicon(url, description);
+  updateFaviconSelection();
+  updateUrlTemplate();
+  try {
+    if (!restore) {
+      localStorage.setItem('preferred-pokemon-id', String(pokemonId));
+      localStorage.setItem('preferred-sprite-source', sourceId);
     }
-    const imgUrl = source.url(pokemonId);
-    try {
-      faviconUrl = await urlToDataUri(imgUrl);
-    } catch (err) {
-      console.warn(`[gallery] Failed to load image from ${source.name}:`, err);
-      showToast(`Failed to load image from ${source.name}`);
-      return;
-    }
+    // Keep the choice usable after reload even when the source CDN is unavailable.
+    if (!cachedUrl) localStorage.setItem(faviconCacheKey, JSON.stringify({ ...faviconChoice, url }));
+  } catch {
+    // If the image exceeds the storage quota, its source and ID can still restore it.
   }
+  if (!restore) {
+    showToast(`${t['toast.faviconSet']} ${description}`);
+  }
+}
 
-  const link = document.querySelector("link[rel*='icon']") as HTMLLinkElement | null;
-  if (link) link.href = faviconUrl;
-  localStorage.setItem('preferred-pokemon-id', String(pokemonId));
-  localStorage.setItem('preferred-sprite-source', sourceId);
-  localStorage.removeItem('preferred-favicon-url');
-  showToast(`Set favicon to #${pokemonId} (${info.names.en}) via ${sourceId}`);
+async function readCachedFavicon(choice: FaviconChoice): Promise<string | null> {
+  try {
+    const cached = JSON.parse(localStorage.getItem(faviconCacheKey) ?? 'null');
+    if (cached?.sourceId === choice.sourceId && cached.pokemonId === choice.pokemonId &&
+        typeof cached.url === 'string' && cached.url.startsWith('data:image/')) {
+      await decodeImage(cached.url);
+      return cached.url;
+    }
+  } catch {
+    // Older or undecodable cache entries fall back to the canonical source URL.
+  }
+  return null;
+}
+
+async function decodeImage(url: string): Promise<void> {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
 }
 
 async function urlToDataUri(url: string): Promise<string> {
   const response = await fetch(url);
+  if (!response.ok) throw new Error(`Sprite request returned HTTP ${response.status}`);
   const blob = await response.blob();
+  if (!blob.type.startsWith('image/')) throw new Error('Sprite response is not an image');
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onloadend = () => resolve(reader.result as string);
+    reader.onload = () => resolve(reader.result as string);
     reader.onerror = reject;
     reader.readAsDataURL(blob);
   });
+}
+
+async function copyText(text: string, message: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(message);
+  } catch {
+    showToast(t['toast.copyFailed']);
+  }
 }
 
 export function initGallery(): void {
@@ -242,21 +295,15 @@ export function initGallery(): void {
   genFilter?.addEventListener('change', applyGenFilter);
 
   grid?.addEventListener('click', (e) => {
-    const target = (e.target as HTMLElement).closest('.action-btn') as HTMLElement | null;
-    if (!target) return;
-    const sid = target.dataset.source;
-    if (!sid) return;
-
-    const source = sourceMap.get(sid);
-    if (!source) return;
-    const label = target.textContent?.trim() || '';
-    if (label.includes('URL') || label.includes('复制')) {
-      navigator.clipboard.writeText(source.url(currentId));
-      showToast('URL copied');
-    } else if (label.includes('Favicon') || label.includes('图标')) {
-      selectedSourceId = sid;
-      setAsFavicon(sid, currentId);
-      updateImages();
+    const target = (e.target as HTMLElement).closest<HTMLButtonElement>('.action-btn');
+    if (!target || target.disabled) return;
+    const sourceId = target.closest<HTMLElement>('.source-card')?.dataset.sourceId;
+    const source = sourceId ? sourceMap.get(sourceId) : undefined;
+    if (!source || !isValidForSource(currentId, source)) return;
+    if (target.dataset.action === 'copy') {
+      void copyText(source.url(currentId), t['toast.urlCopied']);
+    } else if (target.dataset.action === 'favicon') {
+      void setAsFavicon(source.id, currentId);
     }
   });
 
@@ -264,18 +311,15 @@ export function initGallery(): void {
     const urlTemplate = document.getElementById('url-template') as HTMLElement;
     const text = urlTemplate?.textContent || '';
     if (text) {
-      navigator.clipboard.writeText(text);
-      showToast('Template copied');
+      void copyText(text, t['toast.templateCopied']);
     }
   });
 
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        return;
-      }
-    }
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    const target = e.target instanceof HTMLElement ? e.target : null;
+    if (target?.closest('input, select, textarea') || target?.isContentEditable) return;
 
     const idInputEl = document.getElementById('poke-id') as HTMLInputElement;
     switch (e.key) {
@@ -300,13 +344,13 @@ export function initGallery(): void {
       case 'f':
       case 'F': {
         e.preventDefault();
-        const sid = getActiveSourceId();
-        if (sid) {
-          selectedSourceId = sid;
-          setAsFavicon(sid, currentId);
-          updateImages();
+        const card = target?.closest<HTMLElement>('.source-card');
+        const focusedSource = card?.querySelector('[data-action="favicon"]:enabled') ? card?.dataset.sourceId : null;
+        const sourceId = focusedSource || getActiveSourceId();
+        if (sourceId) {
+          void setAsFavicon(sourceId, currentId);
         } else {
-          showToast('No visible source to set as favicon');
+          showToast(t['toast.noSource']);
         }
         break;
       }
@@ -334,33 +378,49 @@ export function initGallery(): void {
   grid?.addEventListener('error', (e) => {
     const target = e.target as HTMLImageElement;
     if (target.classList.contains('sprite-img')) {
-      target.classList.add('error');
-      target.parentElement?.classList.add('show-placeholder');
+      setSpriteAvailability(target, false);
+      updateUrlTemplate();
     }
   }, true);
 
   // Theme toggle
+  themeToggle?.setAttribute('aria-pressed', String(document.documentElement.classList.contains('dark')));
   themeToggle?.addEventListener('click', () => {
     const isDark = document.documentElement.classList.toggle('dark');
+    themeToggle.setAttribute('aria-pressed', String(isDark));
     localStorage.setItem('theme', isDark ? 'dark' : 'light');
   });
 
   // Initial load
-  const initialId = window.__INITIAL_POKEMON_ID__ || 1;
-  currentId = initialId;
+  const preferredId = Number(localStorage.getItem('preferred-pokemon-id'));
+  const preferredSourceId = localStorage.getItem('preferred-sprite-source');
+  const preferredSource = preferredSourceId ? sourceMap.get(preferredSourceId) : undefined;
+  const hasPreference = preferredSource && Number.isInteger(preferredId) && isValidForSource(preferredId, preferredSource);
+  const initialId = hasPreference ? preferredId : window.__INITIAL_POKEMON_ID__ || 1;
+  const initialIcon = document.querySelector<HTMLLinkElement>('#pokemon-favicon');
+  if (initialIcon) displayFavicon(initialIcon.href, t['tag.randomFavicon']);
   if (idInput) idInput.value = String(initialId);
   updateImages();
-  updatePokemonInfo(currentId).then(() => {
-    // Update favicon href using local trimmed favicons
-    const info = pokeCache.get(currentId);
-    if (info) {
+  applyGenFilter();
+
+  const initialInfo = updatePokemonInfo(initialId);
+  if (hasPreference) {
+    void setAsFavicon(preferredSource.id, preferredId, true);
+  } else {
+    void initialInfo.then(async () => {
+      const info = pokeCache.get(initialId);
+      if (!info || faviconRequest) return;
       const name = info.names.en.toLowerCase().replace(/[^a-z0-9]/g, '');
-      const faviconLink = document.getElementById('pokemon-favicon') as HTMLLinkElement | null;
-      if (faviconLink) {
-        faviconLink.href = `/sprites-gallery/favicons/msikma_pokesprite/pokemon-gen8/regular/${name}.png`;
+      const url = `/sprites-gallery/favicons/msikma_pokesprite/pokemon-gen8/regular/${name}.png`;
+      try {
+        await decodeImage(url);
+      } catch {
+        // Some species lack a local icon. Keep the manifest's random fallback.
+        return;
       }
-    }
-  });
+      if (!faviconRequest) displayFavicon(url, `${t['tag.randomFavicon']} · #${initialId}`);
+    });
+  }
 }
 
 // Auto-init when DOM is ready
